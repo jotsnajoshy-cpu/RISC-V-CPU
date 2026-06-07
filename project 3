@@ -1,0 +1,169 @@
+# 🧠 RISC-V RV32I Single-Cycle CPU using Verilog HDL
+
+## 📌 Overview
+This project implements a simplified **RISC-V RV32I single-cycle processor** using Verilog HDL.  
+It demonstrates the fundamental concepts of CPU architecture including instruction fetch, decode, execution, and register file operations.
+
+The design is suitable for learning RTL design, computer architecture, and FPGA-based implementation.
+
+---
+
+## ⚙️ Features
+
+- 32-bit RISC-V RV32I architecture (subset)
+- Single-cycle CPU design
+- Register file with 32 general-purpose registers
+- ALU supporting:
+  - ADD
+  - SUB
+  - AND
+  - OR
+- Immediate instruction support (ADDI)
+- Instruction memory for program execution
+- Basic program execution simulation
+
+---
+
+## 🏗️ CPU Architecture
+
+
+---
+
+## 🧪 Supported Instructions
+
+| Type | Instructions |
+|------|-------------|
+| R-Type | ADD, SUB, AND, OR |
+| I-Type | ADDI |
+
+---
+
+Tools Used
+
+- Verilog HDL
+- ModelSim / QuestaSim / Vivado
+- GTKWave (Waveform analysis)
+
+Future Improvements
+
+- 5-stage pipelined RISC-V CPU (IF, ID, EX, MEM, WB)
+- Data memory (Load/Store instructions)
+- Branch and Jump instructions (BEQ, JAL)
+- Hazard detection unit
+- Cache memory integration
+- FPGA implementation on hardware board
+
+
+module riscv_cpu (
+    input clk,
+    input rst
+);
+
+    reg [31:0] pc;
+
+    reg [31:0] instr_mem [0:15];
+    reg [31:0] reg_file [0:31];
+
+    reg [31:0] instr;
+
+    wire [6:0] opcode = instr[6:0];
+    wire [4:0] rd     = instr[11:7];
+    wire [4:0] rs1    = instr[19:15];
+    wire [4:0] rs2    = instr[24:20];
+    wire [2:0] funct3 = instr[14:12];
+    wire [6:0] funct7 = instr[31:25];
+
+    reg [31:0] alu_result;
+
+    initial begin
+        pc = 0;
+
+        // Simple program
+        instr_mem[0] = 32'h00100093; // ADDI x1, x0, 1
+        instr_mem[1] = 32'h00200113; // ADDI x2, x0, 2
+        instr_mem[2] = 32'h002081b3; // ADD x3, x1, x2
+        instr_mem[3] = 32'h403101b3; // SUB x3, x2, x3
+    end
+
+    always @(posedge clk or posedge rst)
+    begin
+        if (rst)
+        begin
+            pc <= 0;
+        end
+        else
+        begin
+            instr = instr_mem[pc >> 2];
+
+            case (opcode)
+
+                // R-type
+                7'b0110011: begin
+                    case (funct3)
+                        3'b000: begin
+                            if (funct7 == 7'b0100000)
+                                alu_result = reg_file[rs1] - reg_file[rs2]; // SUB
+                            else
+                                alu_result = reg_file[rs1] + reg_file[rs2]; // ADD
+                        end
+
+                        3'b111: alu_result = reg_file[rs1] & reg_file[rs2];
+                        3'b110: alu_result = reg_file[rs1] | reg_file[rs2];
+                    endcase
+
+                    reg_file[rd] <= alu_result;
+                end
+
+                // I-type ADDI
+                7'b0010011: begin
+                    reg_file[rd] <= reg_file[rs1] + {{20{instr[31]}}, instr[31:20]};
+                end
+
+            endcase
+
+            pc <= pc + 4;
+        end
+    end
+
+endmodule
+
+Testbench
+
+`timescale 1ns/1ps
+
+module tb_riscv;
+
+    reg clk;
+    reg rst;
+
+    // Instantiate DUT (Design Under Test)
+    riscv_cpu uut (
+        .clk(clk),
+        .rst(rst)
+    );
+
+    // Clock generation (10ns period = 100MHz)
+    always #5 clk = ~clk;
+
+    initial begin
+        // Initialize
+        clk = 0;
+        rst = 1;
+
+        // Create waveform dump file
+        $dumpfile("riscv_waveform.vcd");
+        $dumpvars(0, tb_riscv);
+
+        // Apply reset
+        #20;
+        rst = 0;
+
+        // Run simulation
+        #200;
+
+        // Finish simulation
+        $finish;
+    end
+
+endmodule
+
